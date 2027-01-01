@@ -54,6 +54,14 @@ test("health is public and whoami uses the Cognito authorizer", () => {
   });
 });
 
+test("the API leaves the account's API Gateway logging role alone", () => {
+  const { template } = archive();
+  template.resourceCountIs("AWS::ApiGateway::Account", 0);
+  expect(JSON.stringify(template.findResources("AWS::IAM::Role"))).not.toContain(
+    "apigateway.amazonaws.com",
+  );
+});
+
 test("the stage throttles at 50 per second with a burst of 100", () => {
   archive().template.hasResourceProperties("AWS::ApiGateway::Stage", {
     MethodSettings: Match.arrayWith([

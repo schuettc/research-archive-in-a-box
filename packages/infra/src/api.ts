@@ -108,6 +108,9 @@ export class Api extends Construct {
     super(scope, id);
     this.restApi = new apigateway.RestApi(this, "RestApi", {
       endpointConfiguration: { types: [apigateway.EndpointType.REGIONAL] },
+      // The role is one setting for the account's whole Region, and only the API's logs need it:
+      // this API writes none, and making it would replace the role another app set.
+      cloudWatchRole: false,
       deployOptions: {
         throttlingRateLimit: 50,
         throttlingBurstLimit: 100,
