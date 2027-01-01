@@ -9,6 +9,7 @@ export default tseslint.config(
       "**/dist/",
       "**/cdk.out/",
       "packages/infra/assets/",
+      "**/cloudformation/",
       "**/node_modules/",
       "docs/",
       "practice-data/",

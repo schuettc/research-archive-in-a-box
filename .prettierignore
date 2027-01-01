@@ -6,3 +6,5 @@ uv.lock
 # Vendored schemas, kept byte for byte as fetched
 packages/contract/tests/fixtures/schemas/
 packages/backend/tests/fixtures/datacite/
+# A generated install folder: a template, built code and a README
+cloudformation/
