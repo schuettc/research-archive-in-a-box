@@ -255,6 +255,82 @@ Print the site's address.
 aws cloudformation describe-stacks --stack-name ResearchArchive-<stage> --query "Stacks[0].Outputs[?OutputKey=='SiteDomain'].OutputValue" --output text
 ```
 
+## With only the AWS CLI, for a stack of any name
+
+`just invite-user` and `just add-curator` need a clone of the repository, `uv` and `jq`, and they look for a stack named `ResearchArchive-<stage>`. The commands below do the same with only the [AWS CLI](https://aws.amazon.com/cli/), version 2, in bash or zsh, for an archive whose stack has any name. Run them signed in to the archive's account, in one terminal window, since later commands use what the first ones set.
+
+If you choose a stack's name yourself, give it at most 26 characters. Two names in CloudFront are made from it, and CloudFront allows each 64 characters. CDK shortens those names for the stacks CI deploys, so they have no such limit.
+
+Start with the stack's name, its Region and the first admin's email address:
+
+```bash
+stack=<stack>
+email=<email>
+export AWS_REGION=<region>
+```
+
+### Find the site's address
+
+```bash
+aws cloudformation describe-stacks --stack-name "$stack" \
+    --query "Stacks[0].Outputs[?OutputKey=='SiteDomain'].OutputValue" --output text
+```
+
+The site is at `https://` and the name this prints. Send it to the people you invite: unless the archive has its own domain, the invitation email doesn't say where to sign in.
+
+### Make the first admin
+
+1. Find the archive's user pool, which holds its accounts, and the topic that tells admins of new access requests. Each line that starts with `echo` should print one value:
+
+   ```bash
+   pool="$(aws cloudformation list-stack-resources --stack-name "$stack" \
+       --query "StackResourceSummaries[?ResourceType=='AWS::Cognito::UserPool'].PhysicalResourceId" --output text)"
+   echo "$pool"
+   admins="$(aws cloudformation list-stack-resources --stack-name "$stack" \
+       --query "StackResourceSummaries[?ResourceType=='AWS::SNS::Topic' && contains(LogicalResourceId, 'AccessAdmins')].PhysicalResourceId" --output text)"
+   echo "$admins"
+   ```
+
+2. Create the account. Cognito emails the address a temporary password.
+
+   ```bash
+   aws cognito-idp admin-create-user --user-pool-id "$pool" --username "$email" \
+       --user-attributes Name=email,Value="$email" Name=email_verified,Value=true \
+       --desired-delivery-mediums EMAIL
+   ```
+
+3. Give it all three roles. These print nothing when they work.
+
+   ```bash
+   aws cognito-idp admin-add-user-to-group --user-pool-id "$pool" --username "$email" --group-name admin
+   aws cognito-idp admin-add-user-to-group --user-pool-id "$pool" --username "$email" --group-name curator
+   aws cognito-idp admin-add-user-to-group --user-pool-id "$pool" --username "$email" --group-name contributor
+   ```
+
+4. Subscribe the address to new access requests. AWS sends it an email with a link that confirms the subscription.
+
+   ```bash
+   aws sns subscribe --topic-arn "$admins" --protocol email --notification-endpoint "$email"
+   ```
+
+The admin can invite everyone else on the site, under **Settings › People**.
+
+### Subscribe a curator
+
+Nobody is emailed about a waiting submission until you subscribe them, the first admin included. Do this for each curator, once they have an account. For someone other than the first admin, set `email` to their address first.
+
+```bash
+topic="$(aws cloudformation describe-stacks --stack-name "$stack" \
+    --query "Stacks[0].Outputs[?OutputKey=='CuratorTopic'].OutputValue" --output text)"
+user="$(aws cognito-idp admin-get-user --user-pool-id "$pool" --username "$email" \
+    --query "UserAttributes[?Name=='sub'].Value" --output text)"
+echo "$topic $user"
+aws sns subscribe --topic-arn "$topic" --protocol email --notification-endpoint "$email" \
+    --attributes "FilterPolicy='{\"audience\": [\"$user\", \"all\"]}'"
+```
+
+The curator gets the messages meant for every curator and those meant for them as a named reviewer, once they confirm from the email AWS sends.
+
 ## Updating from upstream
 
 Upstream is the repository you forked. To take in its changes, ask Claude Code to update the archive. The skill adds `upstream` as a git remote if it is missing, fetches it, and shows the commits and any change to the config's schema since your last merge. It merges `upstream/main` (keeping your values when `archive.yaml` conflicts, and showing you any other conflict to decide), walks you through any new setting, runs `just check`, and, ✋ after your yes, pushes the merge to `main`, which deploys every stage.
