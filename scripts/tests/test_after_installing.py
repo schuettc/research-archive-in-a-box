@@ -1,5 +1,6 @@
 """The commands of the After installing page, run as the page gives them with `aws` stubbed by a
-shell script that logs each call: a curator is subscribed only when both lookups found something."""
+shell script that logs each call: nobody gets an account, a role or a subscription after a lookup
+that failed, even one that printed something first."""
 
 import os
 import re
@@ -15,8 +16,12 @@ PAGE = ROOT / "docs/guide/after-installing.md"
 AWS = """\
 #!/usr/bin/env bash
 echo "aws $*" >> "$STUB_LOG"
+# Version 1 of the AWS CLI reads only the second of these.
+for region in "$AWS_REGION" "$AWS_DEFAULT_REGION"; do
+  [ "$region" = "<the Region>" ] || echo "no Region" >> "$STUB_LOG"
+done
 case "$*" in
-  *"$STUB_FAILS"*) echo "An error occurred" >&2; exit 254 ;;
+  *"$STUB_FAILS"*) printf '%s' "$STUB_PRINTS"; echo "An error occurred" >&2; exit 254 ;;
   *"AWS::Cognito::UserPool"*) echo "us-west-2_Pool" ;;
   *"AccessAdmins"*) echo "arn:aws:sns:us-west-2:1:Admins" ;;
   *"SiteDomain"*) echo "d111.cloudfront.net" ;;
@@ -33,7 +38,9 @@ def _blocks(heading: str) -> str:
     return "".join(re.sub(f"(?m)^{indent}", "", block) for indent, block in blocks)
 
 
-def _run(tmp_path: Path, shell: str, script: str, fails: str = "no call") -> tuple[list[str], str]:
+def _run(
+    tmp_path: Path, shell: str, script: str, fails: str = "no call", prints: str = ""
+) -> tuple[list[str], str]:
     path = shutil.which(shell)
     if path is None:
         pytest.skip(f"{shell} is not installed")
@@ -47,14 +54,19 @@ def _run(tmp_path: Path, shell: str, script: str, fails: str = "no call") -> tup
             "PATH": f"{tmp_path}:{os.environ['PATH']}",
             "STUB_LOG": str(log),
             "STUB_FAILS": fails,
+            "STUB_PRINTS": prints,
         },
         capture_output=True,
         text=True,
     )
     assert result.stdout.endswith("still here\n")
-    return log.read_text().splitlines(), result.stdout
+    calls = log.read_text().splitlines()
+    assert "no Region" not in calls
+    return calls, result.stdout
 
 
+# A list that comes in pages can print what it found and then fail on the next page.
+PRINTS = pytest.mark.parametrize("prints", ["", "found-then-failed\n"])
 SHELLS = pytest.mark.parametrize("shell", ["bash", "zsh"])
 START = "Before you start"
 ADMIN = "3. Make the first admin and sign in"
@@ -86,11 +98,28 @@ def test_a_curator_is_subscribed_to_their_own_messages_and_everyones(
 
 
 @SHELLS
+@PRINTS
+@pytest.mark.parametrize("fails", ["AWS::Cognito::UserPool", "AccessAdmins"])
+def test_no_admin_is_made_after_a_failed_lookup(
+    tmp_path: Path, shell: str, fails: str, prints: str
+) -> None:
+    script = _blocks(START) + "pool=old\nadmins=old\n" + _blocks(ADMIN)
+    calls, said = _run(tmp_path, shell, script, fails, prints)
+
+    assert len(calls) == 2
+    assert all("list-stack-resources" in call for call in calls)
+    assert "Nothing was done" in said
+
+
+@SHELLS
+@PRINTS
 @pytest.mark.parametrize("fails", ["AWS::Cognito::UserPool", "CuratorTopic", "admin-get-user"])
-def test_nobody_is_subscribed_after_a_failed_lookup(tmp_path: Path, shell: str, fails: str) -> None:
+def test_nobody_is_subscribed_after_a_failed_lookup(
+    tmp_path: Path, shell: str, fails: str, prints: str
+) -> None:
     # Values an earlier curator left behind don't stand in for the ones that weren't found.
     script = _blocks(START) + "pool=old\ntopic=old\nuser=old\n" + _blocks(CURATORS)
-    calls, said = _run(tmp_path, shell, script, fails)
+    calls, said = _run(tmp_path, shell, script, fails, prints)
 
     assert not [call for call in calls if "sns subscribe" in call]
     assert "Nobody was subscribed" in said

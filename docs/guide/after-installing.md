@@ -11,6 +11,7 @@ Copy this block, put your own values between the quotes, and run it. The stack n
 ```bash
 stack="<the stack's name>"
 export AWS_REGION="<the Region>"
+export AWS_DEFAULT_REGION="$AWS_REGION"
 email="<your email address>"
 export AWS_PAGER=""
 ```
@@ -36,13 +37,13 @@ The address you gave as `AlertEmail` has an email from AWS, with the subject "AW
 
 The first admin is you. An admin gives other people their accounts and roles, so the archive needs one before anyone can add data.
 
-1. Find where the archive keeps its accounts, and where it sends news for admins. This should print two lines. If one is empty or you see an error, check the values in the first block and that you are signed in to AWS.
+1. Find where the archive keeps its accounts, and where it sends news for admins. This should print two lines with a value in each. The steps after it do nothing while one is missing. If one is empty or you see an error, check the values in the first block and that you are signed in to AWS.
 
    ```bash
    pool="$(aws cloudformation list-stack-resources --stack-name "$stack" \
-       --query "StackResourceSummaries[?ResourceType=='AWS::Cognito::UserPool'].PhysicalResourceId" --output text)"
+       --query "StackResourceSummaries[?ResourceType=='AWS::Cognito::UserPool'].PhysicalResourceId" --output text)" || pool=""
    admins="$(aws cloudformation list-stack-resources --stack-name "$stack" \
-       --query "StackResourceSummaries[?ResourceType=='AWS::SNS::Topic' && contains(LogicalResourceId, 'AccessAdmins')].PhysicalResourceId" --output text)"
+       --query "StackResourceSummaries[?ResourceType=='AWS::SNS::Topic' && contains(LogicalResourceId, 'AccessAdmins')].PhysicalResourceId" --output text)" || admins=""
    echo "accounts: $pool"
    echo "admins: $admins"
    ```
@@ -50,23 +51,35 @@ The first admin is you. An admin gives other people their accounts and roles, so
 2. Make your account. It prints the new account's details, and AWS emails you a temporary password, which works for seven days.
 
    ```bash
-   aws cognito-idp admin-create-user --user-pool-id "$pool" --username "$email" \
-       --user-attributes Name=email,Value="$email" Name=email_verified,Value=true \
-       --desired-delivery-mediums EMAIL
+   if [ -n "$pool" ] && [ -n "$admins" ]; then
+     aws cognito-idp admin-create-user --user-pool-id "$pool" --username "$email" \
+         --user-attributes Name=email,Value="$email" Name=email_verified,Value=true \
+         --desired-delivery-mediums EMAIL
+   else
+     echo "Nothing was done. Run the lookup in step 1 again."
+   fi
    ```
 
 3. Give yourself all three roles: admin, curator (who reviews data) and contributor (who submits it). These print nothing when they work.
 
    ```bash
-   aws cognito-idp admin-add-user-to-group --user-pool-id "$pool" --username "$email" --group-name admin
-   aws cognito-idp admin-add-user-to-group --user-pool-id "$pool" --username "$email" --group-name curator
-   aws cognito-idp admin-add-user-to-group --user-pool-id "$pool" --username "$email" --group-name contributor
+   if [ -n "$pool" ] && [ -n "$admins" ]; then
+     aws cognito-idp admin-add-user-to-group --user-pool-id "$pool" --username "$email" --group-name admin
+     aws cognito-idp admin-add-user-to-group --user-pool-id "$pool" --username "$email" --group-name curator
+     aws cognito-idp admin-add-user-to-group --user-pool-id "$pool" --username "$email" --group-name contributor
+   else
+     echo "Nothing was done. Run the lookup in step 1 again."
+   fi
    ```
 
 4. Ask for an email when someone requests access to a restricted dataset. AWS sends you another email with a link to confirm.
 
    ```bash
-   aws sns subscribe --topic-arn "$admins" --protocol email --notification-endpoint "$email"
+   if [ -n "$pool" ] && [ -n "$admins" ]; then
+     aws sns subscribe --topic-arn "$admins" --protocol email --notification-endpoint "$email"
+   else
+     echo "Nothing was done. Run the lookup in step 1 again."
+   fi
    ```
 
 5. On the site, press **Sign in**. Give your email address and the temporary password, then choose a password of your own. **Submissions**, **Review** and **Settings** are now in the menu.
@@ -80,11 +93,11 @@ A curator can review data as soon as they have the role, but gets no email when 
    ```bash
    email="<the curator's email address>"
    pool="$(aws cloudformation list-stack-resources --stack-name "$stack" \
-       --query "StackResourceSummaries[?ResourceType=='AWS::Cognito::UserPool'].PhysicalResourceId" --output text)"
+       --query "StackResourceSummaries[?ResourceType=='AWS::Cognito::UserPool'].PhysicalResourceId" --output text)" || pool=""
    topic="$(aws cloudformation describe-stacks --stack-name "$stack" \
-       --query "Stacks[0].Outputs[?OutputKey=='CuratorTopic'].OutputValue" --output text)"
+       --query "Stacks[0].Outputs[?OutputKey=='CuratorTopic'].OutputValue" --output text)" || topic=""
    user="$(aws cognito-idp admin-get-user --user-pool-id "$pool" --username "$email" \
-       --query "UserAttributes[?Name=='sub'].Value" --output text)"
+       --query "UserAttributes[?Name=='sub'].Value" --output text)" || user=""
    echo "accounts: $pool"
    echo "curators: $topic"
    echo "person: $user"
