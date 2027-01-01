@@ -6,7 +6,7 @@ This page is for someone who has just installed an archive from a template. The 
 
 You need the terminal and the [AWS CLI](https://aws.amazon.com/cli/) you installed with, signed in to the same AWS account. The commands work in the Terminal app on a Mac and in bash on Linux.
 
-If you use a named sign-in for AWS (a profile), run `export AWS_PROFILE=<name>` first.
+If you use a named sign-in for AWS (a profile), first run `export AWS_PROFILE="my-profile"`, with its name in place of `my-profile`.
 
 Copy this block, put your own values between the quotes, and run it. The stack name and the Region are the ones you gave the install, such as `research-archive-prod` and `us-east-1`. The email address is your own.
 
@@ -128,13 +128,13 @@ Try the whole way once with a dataset that is ready to send: the folder `example
 2. Wait until the submission says **Waiting for a curator**, usually within a few minutes.
 3. Open **Review** and choose the dataset. Press **Approve**, and **Approve** again in the box that opens. You can approve your own, since you have all three roles.
 
-Once it is published, the dataset has its own page, and it is on the front page within a few minutes. Anyone can see it. The `id` in its `datapackage.json` is its address, here `/datasets/weather-station`. Give your own data another `id`, or it becomes a new version of this example.
+Once it is published, the dataset has its own page, and it is on the front page within a few minutes. Anyone can see it. To take it off the front page later, press **Withdraw…** on its page: its files go offline, and its page stays and says that it was withdrawn. The `id` in its `datapackage.json` is its address, here `/datasets/weather-station`. Give your own data another `id`, or it becomes a new version of this example.
 
 ## 6. Invite people
 
 On the site, open **Settings**, then **People**, and press **Invite someone**. Choose their roles there. They get an email with a temporary password, so send them the site's address yourself.
 
-[Using the archive](using-the-archive.md) shows what readers, contributors, curators and admins can do on the site. Where it mentions `just` commands or `archive.yaml`, that is for archives set up from a fork, and not for yours. [For your archive's users](for-your-users.md) has a welcome text to send to contributors.
+[Using the archive](using-the-archive.md) shows what readers, contributors, curators and admins can do on the site. Where it mentions `just` commands or `archive.yaml`, that is for archives set up from a fork, and not for yours. One part does matter: your archive checks packages with the `ecology` profile, so a contributor who uses `cruise` runs `cruise diagnose --profile ecology <folder>`. [For your archive's users](for-your-users.md) has a welcome text to send to contributors.
 
 ## Good to know
 
@@ -142,7 +142,7 @@ On the site, open **Settings**, then **People**, and press **Invite someone**. C
 
 **What you can change later.** Run the install again with new values to change the archive's name, introduction, contact address, alert address or budget. The logo, the small icon in the browser's tab and the colour can't be changed in an archive installed this way.
 
-After a new name, each dataset's page shows it, but the file underneath, which search engines read, keeps the old one until the dataset is published again.
+After a new name, each dataset's page shows it, but the file underneath, which search engines read, can keep the old one until the dataset is corrected or published again.
 
 **What it costs.** AWS bills you for storage, for what people download, and a few fixed things. The largest fixed one is a firewall, about $12 a month even when nobody visits. [Running cost](running-cost.md) lists everything.
 
