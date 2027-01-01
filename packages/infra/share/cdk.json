@@ -26,7 +26,7 @@
       "Budget": {
         "file": "archive.yaml",
         "key": "infrastructure.monthlyBudgetUsd",
-        "description": "US dollars a month, as a whole number above 0, such as 50. It counts what the whole AWS account spends, not only the archive. An email warns at 80% and at 100% of it; nothing is switched off."
+        "description": "US dollars a month, as a whole number above 0, such as 50. The archive's firewall alone costs about $12 a month. The budget counts what the whole AWS account spends, not only the archive. An email warns at 80% and at 100% of it; nothing is switched off."
       }
     },
     "build": {

@@ -6,6 +6,8 @@ This page is for someone who has just installed an archive from a template. The 
 
 You need the terminal and the [AWS CLI](https://aws.amazon.com/cli/) you installed with, signed in to the same AWS account. The commands work in the Terminal app on a Mac and in bash on Linux.
 
+If you use a named sign-in for AWS (a profile), run `export AWS_PROFILE=<name>` first.
+
 Copy this block, put your own values between the quotes, and run it. The stack name and the Region are the ones you gave the install, such as `research-archive-prod` and `us-east-1`. The email address is your own.
 
 ```bash
@@ -16,7 +18,7 @@ email="<your email address>"
 export AWS_PAGER=""
 ```
 
-The other commands on this page use these values. If you open a new terminal window later, run this block again first.
+The other commands on this page use these values. If you open a new terminal window later, do this part again first, `AWS_PROFILE` included.
 
 ## 1. Open the site
 
@@ -33,6 +35,8 @@ Open it in your browser with `https://` in front. You should see your archive's 
 
 The address you gave as `AlertEmail` has an email from AWS, with the subject "AWS Notification - Subscription Confirmation". Open it and press **Confirm subscription**. Until then, nobody hears when something in the archive fails. Warnings about the budget come without confirming. If you can't find the email, look in the spam folder.
 
+Three such emails need confirming in all: this one for alerts, one from step 3 for access requests, and one from step 4 for submissions.
+
 ## 3. Make the first admin and sign in
 
 The first admin is you. An admin gives other people their accounts and roles, so the archive needs one before anyone can add data.
@@ -48,7 +52,7 @@ The first admin is you. An admin gives other people their accounts and roles, so
    echo "admins: $admins"
    ```
 
-2. Make your account. It prints the new account's details, and AWS emails you a temporary password, which works for seven days.
+2. Make your account. It prints the new account's details, and AWS emails you a temporary password, which works for seven days. `FORCE_CHANGE_PASSWORD` in the details means that you choose your own password when you first sign in.
 
    ```bash
    if [ -n "$pool" ] && [ -n "$admins" ]; then
@@ -72,7 +76,7 @@ The first admin is you. An admin gives other people their accounts and roles, so
    fi
    ```
 
-4. Ask for an email when someone requests access to a restricted dataset. AWS sends you another email with a link to confirm.
+4. Ask for an email when someone requests access to a restricted dataset. AWS sends you another email with a link to confirm. Until you press it, the subscription is "pending confirmation", as this prints.
 
    ```bash
    if [ -n "$pool" ] && [ -n "$admins" ]; then
@@ -86,9 +90,9 @@ The first admin is you. An admin gives other people their accounts and roles, so
 
 ## 4. Subscribe the curators, yourself included
 
-A curator can review data as soon as they have the role, but gets no email when something is waiting until you subscribe them here. Do it for yourself now, and for each other curator once you have invited them, as step 5 says.
+A curator can review data as soon as they have the role, but gets no email when something is waiting until you subscribe them here. Do it for yourself now, and for each other curator once you have invited them, as step 6 says.
 
-1. Put the curator's email address in the first line, and run the block. It looks up their account, and should print three lines with a value in each.
+1. Put the curator's email address in the first line, and run the block. It looks up their account, and should print three lines with a value in each. From here on, `email` is the curator's address. Before you go back to step 3, run the first block again.
 
    ```bash
    email="<the curator's email address>"
@@ -103,7 +107,7 @@ A curator can review data as soon as they have the role, but gets no email when 
    echo "person: $user"
    ```
 
-2. Subscribe them. It does nothing if a value is missing.
+2. Subscribe them. It does nothing if a value is missing. It prints "pending confirmation" too.
 
    ```bash
    if [ -n "$pool" ] && [ -n "$topic" ] && [ -n "$user" ]; then
@@ -116,17 +120,29 @@ A curator can review data as soon as they have the role, but gets no email when 
 
 The curator gets an email from AWS with a link, and hears about waiting submissions once they press it.
 
-## 5. Invite people
+## 5. Publish a first dataset
+
+Try the whole way once with a dataset that is ready to send: the folder `examples/weather-station`, in the copy of the repo you installed from. Its data is invented, and its page says so.
+
+1. On the site, open **Submissions** and press **Submit a package**. Press **Choose folder** and pick `weather-station`. When the checks say "No findings.", press **Upload and submit**.
+2. Wait until the submission says **Waiting for a curator**, usually within a few minutes.
+3. Open **Review** and choose the dataset. Press **Approve**, and **Approve** again in the box that opens. You can approve your own, since you have all three roles.
+
+Once it is published, the dataset has its own page, and it is on the front page within a few minutes. Anyone can see it. The `id` in its `datapackage.json` is its address, here `/datasets/weather-station`. Give your own data another `id`, or it becomes a new version of this example.
+
+## 6. Invite people
 
 On the site, open **Settings**, then **People**, and press **Invite someone**. Choose their roles there. They get an email with a temporary password, so send them the site's address yourself.
 
-[Using the archive](using-the-archive.md) shows what readers, contributors, curators and admins can do on the site. [For your archive's users](for-your-users.md) has a welcome text to send to contributors.
+[Using the archive](using-the-archive.md) shows what readers, contributors, curators and admins can do on the site. Where it mentions `just` commands or `archive.yaml`, that is for archives set up from a fork, and not for yours. [For your archive's users](for-your-users.md) has a welcome text to send to contributors.
 
 ## Good to know
 
 **Anyone can make an account.** The site's sign-in page has **Create an account**. An account made there has no role. It can download datasets marked `limited` and ask for `restricted` ones, but it can't submit, review or change anything until you give it a role. Anyone can read the site and download public data without an account.
 
 **What you can change later.** Run the install again with new values to change the archive's name, introduction, contact address, alert address or budget. The logo, the small icon in the browser's tab and the colour can't be changed in an archive installed this way.
+
+After a new name, each dataset's page shows it, but the file underneath, which search engines read, keeps the old one until the dataset is published again.
 
 **What it costs.** AWS bills you for storage, for what people download, and a few fixed things. The largest fixed one is a firewall, about $12 a month even when nobody visits. [Running cost](running-cost.md) lists everything.
 
