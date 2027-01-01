@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { parse } from "yaml";
 import { loadArchiveConfig } from "../src/config";
 
@@ -75,14 +75,15 @@ test("the website's build reads the shared config", () => {
 });
 
 test("the app command makes the one prod stack from the shared config, with no domain", () => {
-  // The CDK CLI reads cdk.out in cdk.json's own folder, so the app has to write it there.
-  const out = join(SHARE, "cdk.out");
-  rmSync(out, { recursive: true, force: true });
+  // The CDK CLI reads the output in cdk.json's own folder, so the app has to write it there: a
+  // folder beside cdk.json, named without its path, and not the cdk.out a developer may have.
+  const out = mkdtempSync(join(SHARE, "test-"));
+  onTestFinished(() => rmSync(out, { recursive: true, force: true }));
   execFileSync("sh", ["-c", cdkJson().app], {
     cwd: SHARE,
     env: {
       ...process.env,
-      CDK_OUTDIR: "cdk.out",
+      CDK_OUTDIR: basename(out),
       CDK_CONTEXT_JSON: JSON.stringify({ "aws:cdk:disable-asset-staging": true }),
     },
   });
@@ -95,6 +96,5 @@ test("the app command makes the one prod stack from the shared config, with no d
   );
   expect(stacks.map(([name]) => name)).toEqual(["ResearchArchive-prod"]);
   const template = readFileSync(join(out, "ResearchArchive-prod.template.json"), "utf-8");
-  rmSync(out, { recursive: true });
   expect(template).not.toContain("examples/brand");
 });
