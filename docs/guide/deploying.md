@@ -11,8 +11,6 @@ Two things deploy an archive, and they are the supported path:
 
 The skill's file is plain text, and every command it runs is written there, so you can read exactly what it will do before you start. For a fork, what isn't supported is deploying an archive's stack other than through CI (running the CDK app on it from a laptop, or from another pipeline): the deploy role, the GitHub environments and the teardown all assume CI deploys. The setup around that deploy needs no Claude Code: [Doing it by hand](#doing-it-by-hand) lists the same commands for you to run yourself.
 
-An archive can also be installed from a template, with no fork and no CI. [After installing](after-installing.md) is the page for that, and nothing below applies to it. Such a stack can have any name of at most 26 characters: two names in CloudFront are made from it, and CloudFront allows each 64 characters.
-
 A **stage** is one deployment of the archive, such as `dev` or `prod`: its own AWS CloudFormation stack, named `ResearchArchive-<stage>`, with its own site, accounts and data. `archive.yaml` lists the stages, and CI deploys them in that order, the next only after the last succeeded.
 
 ```mermaid
