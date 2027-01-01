@@ -27,7 +27,7 @@ export const ORIGIN_KEY_HEADER = "x-api-key";
 
 const MANAGED_RULE_GROUPS: { name: string; countOnly?: string[] }[] = [
   // Its 8 KB limit on a request's body refused longer manifests and lists of more than about 65
-  // files; the API takes a 1 MiB manifest and 1,000 files, and checks those limits itself.
+  // files, which the API checks against limits of its own.
   { name: "AWSManagedRulesCommonRuleSet", countOnly: ["SizeRestrictions_BODY"] },
   { name: "AWSManagedRulesKnownBadInputsRuleSet" },
   { name: "AWSManagedRulesAmazonIpReputationList" },
