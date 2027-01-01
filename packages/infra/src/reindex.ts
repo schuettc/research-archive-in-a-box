@@ -103,6 +103,7 @@ export class Reindex extends Construct {
 
     new CfnOutput(Stack.of(this), "ReindexFunction", {
       key: "ReindexFunction",
+      description: "The function that builds the catalog again. Only needed for upkeep.",
       value: this.alias.functionArn,
     });
   }

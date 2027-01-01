@@ -1,4 +1,4 @@
-import { Stack } from "aws-cdk-lib";
+import { type CfnOutput, Stack } from "aws-cdk-lib";
 import * as apigateway from "aws-cdk-lib/aws-apigateway";
 import type * as cognito from "aws-cdk-lib/aws-cognito";
 import * as iam from "aws-cdk-lib/aws-iam";
@@ -128,6 +128,9 @@ export class Api extends Construct {
       },
       ...(props.waf ? { defaultMethodOptions: { apiKeyRequired: true } } : {}),
     });
+    // CDK makes this output itself, with no description.
+    (this.restApi.node.findChild("Endpoint") as CfnOutput).description =
+      "The API's own address. The site uses it, and nobody has to open it.";
     this.authorizer = new apigateway.CognitoUserPoolsAuthorizer(this, "Authorizer", {
       cognitoUserPools: [props.userPool],
     });

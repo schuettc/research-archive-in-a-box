@@ -50,6 +50,23 @@ test("each stage's stack says what the archive is, and how long a name of your o
   }
 });
 
+test("every output of an archive's stack says what it is", () => {
+  // A disposable stage with a domain has every output there is.
+  const assembly = createApp(
+    configFile(`${domainStage("us-east-1")}      keepData: false\n`),
+  ).synth();
+  const { Outputs } = assembly.getStackByName("ResearchArchive-prod").template as {
+    Outputs: Record<string, { Description?: string }>;
+  };
+
+  expect(Object.keys(Outputs)).toEqual(
+    expect.arrayContaining(["SiteDomain", "DistributionDomain", "CuratorTopic", "E2eClientId"]),
+  );
+  for (const [name, { Description }] of Object.entries(Outputs)) {
+    expect(Description, name).toMatch(/^[A-Z].*\.$/);
+  }
+});
+
 test("a second stage makes a second stack", () => {
   const app = createApp(
     configFile(`publisher: P\n${INFRASTRUCTURE}  stages:\n    - name: prod\n    - name: dev\n`),

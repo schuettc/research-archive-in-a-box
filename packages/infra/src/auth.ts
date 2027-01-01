@@ -240,8 +240,16 @@ export class Auth extends Construct {
       writeAttributes: ONLY_LOCALE,
     });
     const stack = Stack.of(this);
-    new CfnOutput(stack, "E2eClientId", { key: "E2eClientId", value: client.userPoolClientId });
-    new CfnOutput(stack, "UserPoolId", { key: "UserPoolId", value: this.userPool.userPoolId });
+    new CfnOutput(stack, "E2eClientId", {
+      key: "E2eClientId",
+      description: "The sign-in client the end-to-end test uses.",
+      value: client.userPoolClientId,
+    });
+    new CfnOutput(stack, "UserPoolId", {
+      key: "UserPoolId",
+      description: "The user pool, which holds the accounts.",
+      value: this.userPool.userPoolId,
+    });
     return client;
   }
 }

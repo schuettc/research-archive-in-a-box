@@ -275,11 +275,16 @@ export class ResearchArchive extends Construct {
       ...(this.keepData ? [] : ["http://localhost:5199"]),
     ]);
     // just smoke, just seed, CI's smoke step and just ingest-e2e read it on every stage.
-    new CfnOutput(Stack.of(this), "SiteDomain", { key: "SiteDomain", value: this.siteDomain });
+    new CfnOutput(Stack.of(this), "SiteDomain", {
+      key: "SiteDomain",
+      description: "The site's address. Open it with https:// in front.",
+      value: this.siteDomain,
+    });
     if (this.domain) {
       // CloudFront's own address, which still answers: the domain docs and the walk use it.
       new CfnOutput(Stack.of(this), "DistributionDomain", {
         key: "DistributionDomain",
+        description: "CloudFront's own address for the site, which works too.",
         value: this.distribution.distributionDomainName,
       });
     }
