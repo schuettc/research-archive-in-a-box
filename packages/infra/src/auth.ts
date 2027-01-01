@@ -14,6 +14,38 @@ import type { LoginBrand } from "./brand";
  */
 const ONLY_LOCALE = new cognito.ClientAttributes().withStandardAttributes({ locale: true });
 
+/** The texts of the emails Cognito sends, which speak in the archive's name. */
+function accountEmails(name: string, siteAddress?: string) {
+  // The email is HTML; the subject is plain text.
+  const escape = (text: string) =>
+    text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const html = escape(name);
+  const address = siteAddress ? escape(`https://${siteAddress}`) : undefined;
+  const signInAt = address ? `Sign in at <a href="${address}">${address}</a>.<br><br>` : "";
+  return {
+    invitation: {
+      subject: `Your ${name} account`,
+      body:
+        `You've been invited to ${html}.<br><br>Sign in with your email address, {username}, ` +
+        `and this temporary password: {####}<br><br>${signInAt}You'll choose your own password when ` +
+        `you first sign in, and can add a passkey after.`,
+    },
+    code: {
+      subject: `Your ${name} code`,
+      body:
+        `Your code for ${html} is {####}<br><br>Enter it on the archive's page to confirm ` +
+        `your email address.`,
+    },
+  };
+}
+
+/** The pool's properties that hold the archive's name, as CloudFormation spells them. */
+interface NamedProperties {
+  readonly AdminCreateUserConfig: { readonly InviteMessageTemplate: object };
+  readonly VerificationMessageTemplate: object;
+  readonly EmailConfiguration?: object;
+}
+
 export interface AuthProps {
   readonly keepData: boolean;
   /** Whether people can create their own account; with false, accounts come only by invitation. */
@@ -44,17 +76,17 @@ export interface AuthProps {
 export class Auth extends Construct {
   readonly userPool: cognito.UserPool;
   private readonly keepData: boolean;
+  private readonly name: string;
+  private readonly siteAddress?: string;
+  private readonly fromEmail?: string;
 
   constructor(scope: Construct, id: string, props: AuthProps) {
     super(scope, id);
     this.keepData = props.keepData;
-    const name = props.brand.name;
-    // The email is HTML; the subject is plain text.
-    const escape = (text: string) =>
-      text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const html = escape(name);
-    const address = props.siteAddress ? escape(`https://${props.siteAddress}`) : undefined;
-    const signInAt = address ? `Sign in at <a href="${address}">${address}</a>.<br><br>` : "";
+    this.name = props.brand.name;
+    this.siteAddress = props.siteAddress;
+    this.fromEmail = props.email && `no-reply@${props.email.domain}`;
+    const { invitation, code } = accountEmails(this.name, this.siteAddress);
     this.userPool = new cognito.UserPool(this, "UserPool", {
       // Sign-up confirms the email with a code, so an unconfirmed account can't sign in.
       selfSignUpEnabled: props.selfSignUp,
@@ -69,25 +101,17 @@ export class Auth extends Construct {
       // distribution depends on the API, whose authorizer depends on this pool.
       signInPolicy: { allowedFirstAuthFactors: { password: true, passkey: true } },
       passkeyUserVerification: cognito.PasskeyUserVerification.PREFERRED,
-      userInvitation: {
-        emailSubject: `Your ${name} account`,
-        emailBody:
-          `You've been invited to ${html}.<br><br>Sign in with your email address, {username}, ` +
-          `and this temporary password: {####}<br><br>${signInAt}You'll choose your own password when ` +
-          `you first sign in, and can add a passkey after.`,
-      },
+      userInvitation: { emailSubject: invitation.subject, emailBody: invitation.body },
       userVerification: {
         emailStyle: cognito.VerificationEmailStyle.CODE,
-        emailSubject: `Your ${name} code`,
-        emailBody:
-          `Your code for ${html} is {####}<br><br>Enter it on the archive's page to confirm ` +
-          `your email address.`,
+        emailSubject: code.subject,
+        emailBody: code.body,
       },
-      ...(props.email
+      ...(props.email && this.fromEmail
         ? {
             email: cognito.UserPoolEmail.withSES({
-              fromEmail: `no-reply@${props.email.domain}`,
-              fromName: name,
+              fromEmail: this.fromEmail,
+              fromName: this.name,
               // Without it the ARN names the address, which SES hasn't verified on its own.
               sesVerifiedDomain: props.email.domain,
             }),
@@ -130,12 +154,11 @@ export class Auth extends Construct {
   /**
    * Make the site's address (the stage's domain when it has one, else the distribution's name)
    * the pool's passkey relying party, so passkeys are made and used on the archive's own page:
-   * a SetUserPoolMfaConfig call after deploy, keeping MFA off and user verification preferred. It runs again whenever the pool's own settings change, since
-   * CloudFormation's update of the pool may set its passkey settings back to Cognito's default.
+   * a SetUserPoolMfaConfig call after deploy, keeping MFA off and user verification preferred. It
+   * runs again whenever the pool's own settings change, since CloudFormation's update of the pool
+   * may set its passkey settings back to Cognito's default.
    */
   setRelyingParty(siteDomain: string): void {
-    const pool = this.userPool.node.defaultChild as cognito.CfnUserPool;
-    const stack = Stack.of(this);
     const call: cr.AwsSdkCall = {
       service: "CognitoIdentityServiceProvider",
       action: "setUserPoolMfaConfig",
@@ -163,14 +186,42 @@ export class Auth extends Construct {
     };
     resource.node.defaultChild.addPropertyOverride(
       "PoolFingerprint",
-      Lazy.string({
-        produce: () => {
-          const template = (pool as unknown as { _toCloudFormation(): object })._toCloudFormation();
-          const json = JSON.stringify(stack.resolve(template));
-          return createHash("sha256").update(json).digest("hex").slice(0, 16);
-        },
-      }),
+      Lazy.string({ produce: () => this.fingerprint() }),
     );
+  }
+
+  /**
+   * A hash of the pool's template without the archive's name, and the name beside it: a change to
+   * either is a change to the pool. The name's places are written again with a fixed word rather
+   * than searched for, since a short name's letters are in the other settings too.
+   */
+  private fingerprint(): string {
+    const pool = this.userPool.node.defaultChild as cognito.CfnUserPool;
+    const rendered = (pool as unknown as { _toCloudFormation(): object })._toCloudFormation();
+    // resolve() returns a copy, so this changes nothing in the stack's own template.
+    const template = Stack.of(this).resolve(rendered) as {
+      Resources: Record<string, { Properties: NamedProperties }>;
+    };
+    const { invitation, code } = accountEmails("name", this.siteAddress);
+    for (const { Properties: named } of Object.values(template.Resources)) {
+      Object.assign(named.AdminCreateUserConfig.InviteMessageTemplate, {
+        EmailSubject: invitation.subject,
+        EmailMessage: invitation.body,
+      });
+      Object.assign(named.VerificationMessageTemplate, {
+        EmailSubject: code.subject,
+        EmailMessage: code.body,
+      });
+      Object.assign(named, {
+        EmailVerificationSubject: code.subject,
+        EmailVerificationMessage: code.body,
+      });
+      if (named.EmailConfiguration) {
+        Object.assign(named.EmailConfiguration, { From: `name <${this.fromEmail}>` });
+      }
+    }
+    const hash = createHash("sha256").update(JSON.stringify(template)).digest("hex").slice(0, 16);
+    return `${hash} ${this.name}`;
   }
 
   /**
