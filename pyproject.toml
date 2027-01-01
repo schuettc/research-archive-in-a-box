@@ -35,6 +35,8 @@ dev = [
 [tool.ruff]
 target-version = "py312"
 line-length = 100
+# A generated install folder holds a copy of the packaged code
+extend-exclude = ["cloudformation"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
@@ -53,8 +55,9 @@ mypy_path = [
     "packages/backend/tests",
 ]
 explicit_package_bases = true
-# Third-party code for the Lambda bundle: installed by just lambda-assets, staged by cdk synth
-exclude = ["^packages/infra/assets/", "^packages/infra/cdk\\.out/"]
+# Third-party code for the Lambda bundle: installed by just lambda-assets, staged by cdk synth; and
+# the copy of the packaged code in a generated install folder
+exclude = ["^packages/infra/assets/", "^packages/infra/cdk\\.out/", "(^|/)cloudformation/"]
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "examples/femc", "scripts"]

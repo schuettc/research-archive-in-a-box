@@ -11,6 +11,15 @@ export function stackName(stage: string): string {
   return `ResearchArchive-${stage}`;
 }
 
+/**
+ * What CloudFormation shows beside each archive's stack. A template installed under another name
+ * puts that name before 38 characters in two CloudFront names, and CloudFront allows 64.
+ */
+const DESCRIPTION =
+  "A research data archive: a website where people submit datasets, curators review them, and " +
+  "readers find, cite and download what is published. If you choose the stack's name yourself, " +
+  "give it at most 26 characters.";
+
 /** The config file: `ARCHIVE_CONFIG` when set, so a test stage needs no edit to archive.yaml. */
 export function createApp(configPath: string = process.env.ARCHIVE_CONFIG ?? ARCHIVE_YAML): App {
   const config = loadArchiveConfig(configPath);
@@ -35,11 +44,11 @@ export function createApp(configPath: string = process.env.ARCHIVE_CONFIG ?? ARC
         account: stage.account ?? undefined,
       }).certificate;
     }
-    const stack = new Stack(
-      app,
-      stackName(stage.name),
-      certificate ? { env, crossRegionReferences: true } : { env },
-    );
+    const stack = new Stack(app, stackName(stage.name), {
+      env,
+      description: DESCRIPTION,
+      ...(certificate ? { crossRegionReferences: true } : {}),
+    });
     new ResearchArchive(stack, "Archive", {
       config,
       stage: stage.name,

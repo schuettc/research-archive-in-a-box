@@ -168,7 +168,7 @@ test("after deploy the pool's passkey relying party is the distribution's domain
     expect(joined).toContain(JSON.stringify({ "Fn::GetAtt": [distribution, "DomainName"] }));
     expect(joined).toContain(JSON.stringify({ Ref: pool }));
   }
-  expect(resource?.Properties.PoolFingerprint).toMatch(/^[0-9a-f]{16}$/);
+  expect(resource?.Properties.PoolFingerprint).toMatch(/^[0-9a-f]{16} P$/);
   const policies = Object.values(template.findResources("AWS::IAM::Policy"));
   const statements = policies.flatMap((p) => p.Properties.PolicyDocument.Statement);
   const grant = statements.filter((s) =>
@@ -183,20 +183,56 @@ test("after deploy the pool's passkey relying party is the distribution's domain
   ]);
 });
 
-test("a change to the pool's settings calls SetUserPoolMfaConfig again", () => {
-  const fingerprint = (subject: string) => {
-    const stack = new Stack(testApp(), "S");
-    const auth = new Auth(stack, "Auth", {
-      keepData: false,
-      selfSignUp: true,
-      brand: { ...BRAND, name: subject },
-    });
-    auth.setRelyingParty("d123.cloudfront.net");
-    return relyingParty(Template.fromStack(stack))?.Properties.PoolFingerprint;
-  };
+/** The pool's fingerprint, as its hash and the name beside it. */
+function fingerprint(
+  name: string,
+  props: { selfSignUp?: boolean; siteAddress?: string; emailDomain?: string } = {},
+): { hash: string; name: string } {
+  const stack = new Stack(testApp(), "S", { env: { region: "us-east-1" } });
+  const auth = new Auth(stack, "Auth", {
+    keepData: false,
+    selfSignUp: props.selfSignUp ?? true,
+    brand: { ...BRAND, name },
+    siteAddress: props.siteAddress,
+    ...(props.emailDomain
+      ? { email: { domain: props.emailDomain, ready: new Construct(stack, "Ready") } }
+      : {}),
+  });
+  auth.setRelyingParty("d123.cloudfront.net");
+  const value = relyingParty(Template.fromStack(stack))?.Properties.PoolFingerprint as string;
+  const space = value.indexOf(" ");
+  return { hash: value.slice(0, space), name: value.slice(space + 1) };
+}
 
-  expect(fingerprint("Lake Archive")).toBe(fingerprint("Lake Archive"));
-  expect(fingerprint("Lake Archive")).not.toBe(fingerprint("River Archive"));
+// One letter, which every other text holds too; each character that HTML, JSON or the From line
+// escapes; and a name the From line encodes.
+const NAMES = ["Lake Archive", "a", 'R&D <Lab> "B" \\ C', "Café 日本"];
+
+test.each([
+  ["Cognito's own email", {}],
+  ["a site address and SES", { siteAddress: "data.example.org", emailDomain: "data.example.org" }],
+])("a new name alone changes the pool's fingerprint beside its hash, with %s", (_, props) => {
+  const prints = NAMES.map((name) => fingerprint(name, props));
+
+  expect(prints.map((print) => print.name)).toEqual(NAMES);
+  expect(prints[0]?.hash).toMatch(/^[0-9a-f]{16}$/);
+  expect(new Set(prints.map((print) => print.hash)).size).toBe(1);
+});
+
+test("a change to the pool's other settings changes the hash, whatever the name", () => {
+  for (const name of NAMES) {
+    const hashes = [
+      fingerprint(name),
+      fingerprint(name, { selfSignUp: false }),
+      fingerprint(name, { siteAddress: "data.example.org" }),
+      // Differs from the one above by the letter the shortest name is.
+      fingerprint(name, { siteAddress: "dat.example.org" }),
+      fingerprint(name, { emailDomain: "data.example.org" }),
+      fingerprint(name, { emailDomain: "dat.example.org" }),
+    ].map((print) => print.hash);
+
+    expect(new Set(hashes).size).toBe(hashes.length);
+  }
 });
 
 test("the invitation email speaks in the archive's name", () => {
