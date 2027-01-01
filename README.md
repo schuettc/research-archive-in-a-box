@@ -101,6 +101,7 @@ The guide, for people deploying and using an archive:
 - [Packages](docs/guide/packages.md): what a package is, how to make one, and `cruise diagnose`, `audit` and `set`.
 - [archive.yaml](docs/guide/archive-yaml.md): every setting, with its type, default and an example.
 - [Deploying](docs/guide/deploying.md): setting up an archive with the skill and CI, or with the same commands by hand, updating it from upstream, and tearing a stage down.
+- [After installing](docs/guide/after-installing.md): the first steps for an archive installed from a template, with no fork.
 - [Using the archive](docs/guide/using-the-archive.md): the web app for readers, contributors, curators and admins.
 - [Running cost](docs/guide/running-cost.md): what an archive pays for, and what costs almost nothing when idle.
 - [For your archive's users](docs/guide/for-your-users.md): which page to send a reader, a contributor and a curator, and a welcome text for contributors.
