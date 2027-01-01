@@ -25,10 +25,12 @@ export const VIEWER_ADDRESS_HEADER = "x-viewer-address";
 /** The header that carries the API's key, which the distribution sends on every request. */
 export const ORIGIN_KEY_HEADER = "x-api-key";
 
-const MANAGED_RULE_GROUPS = [
-  "AWSManagedRulesCommonRuleSet",
-  "AWSManagedRulesKnownBadInputsRuleSet",
-  "AWSManagedRulesAmazonIpReputationList",
+const MANAGED_RULE_GROUPS: { name: string; countOnly?: string[] }[] = [
+  // Its 8 KB limit on a request's body refused longer manifests and lists of more than about 65
+  // files, which the API checks against limits of its own.
+  { name: "AWSManagedRulesCommonRuleSet", countOnly: ["SizeRestrictions_BODY"] },
+  { name: "AWSManagedRulesKnownBadInputsRuleSet" },
+  { name: "AWSManagedRulesAmazonIpReputationList" },
 ];
 
 /** The user pool's sign-up and sign-in calls that send no email, by the X-Amz-Target header of
@@ -180,11 +182,20 @@ export class Api extends Construct {
           sampledRequestsEnabled: true,
         },
         rules: [
-          ...MANAGED_RULE_GROUPS.map((name, priority) => ({
+          ...MANAGED_RULE_GROUPS.map(({ name, countOnly }, priority) => ({
             name,
             priority,
             overrideAction: { none: {} },
-            statement: { managedRuleGroupStatement: { vendorName: "AWS", name } },
+            statement: {
+              managedRuleGroupStatement: {
+                vendorName: "AWS",
+                name,
+                ruleActionOverrides: countOnly?.map((rule) => ({
+                  name: rule,
+                  actionToUse: { count: {} },
+                })),
+              },
+            },
             visibilityConfig: {
               cloudWatchMetricsEnabled: true,
               metricName: name,

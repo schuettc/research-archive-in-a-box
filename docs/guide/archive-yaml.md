@@ -703,7 +703,7 @@ infrastructure:
 
 ### `infrastructure.modules.waf`
 
-On unless it is `false`. It puts one AWS WAF web ACL in front of the stage's API and its sign-in: AWS's managed rule groups for common attacks, known bad inputs and addresses with a poor reputation, rate limits on sign-up, sign-in and the calls that send email, and a limit on the API requests one address may make ([`requestsPerAddressPerFiveMinutes`](#infrastructurerequestsperaddressperfiveminutes)). With it on, the API answers only requests that come through the site's address. A web ACL bills monthly whether or not it is used ([Running cost](running-cost.md)).
+On unless it is `false`. It puts one AWS WAF web ACL in front of the stage's API and its sign-in: AWS's managed rule groups for common attacks, known bad inputs and addresses with a poor reputation, rate limits on sign-up, sign-in and the calls that send email, and a limit on the API requests one address may make ([`requestsPerAddressPerFiveMinutes`](#infrastructurerequestsperaddressperfiveminutes)). AWS's rule against request bodies over 8 KB only counts them, since a package's list of files can be longer; of a body past 16 KB, the web ACL inspects the first 16 KB. With it on, the API answers only requests that come through the site's address. A web ACL bills monthly whether or not it is used ([Running cost](running-cost.md)).
 
 `false` turns it off for every stage in the file: a stage without it shares one allowance of 50 requests a second among all its callers.
 

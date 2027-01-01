@@ -198,6 +198,32 @@ test("with WAF on, the same web ACL guards the user pool and rate-limits its sig
   expect(new Set(rules.map((rule) => rule.Priority)).size).toBe(rules.length);
 });
 
+test("AWS's managed rules all act as AWS sets them, but for the 8 KB body limit, which only counts", () => {
+  const { template } = archive(true);
+  const [acl] = Object.values(template.findResources("AWS::WAFv2::WebACL"));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const managed: any[] = acl?.Properties.Rules.filter(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (rule: any) => rule.Statement.ManagedRuleGroupStatement,
+  );
+
+  expect(managed.map((rule) => [rule.OverrideAction, rule.Statement])).toEqual([
+    [
+      { None: {} },
+      {
+        ManagedRuleGroupStatement: {
+          VendorName: "AWS",
+          Name: "AWSManagedRulesCommonRuleSet",
+          RuleActionOverrides: [{ Name: "SizeRestrictions_BODY", ActionToUse: { Count: {} } }],
+        },
+      },
+    ],
+    ...["AWSManagedRulesKnownBadInputsRuleSet", "AWSManagedRulesAmazonIpReputationList"].map(
+      (Name) => [{ None: {} }, { ManagedRuleGroupStatement: { VendorName: "AWS", Name } }],
+    ),
+  ]);
+});
+
 test("with WAF on, every method needs the key CloudFront sends, from one usage plan on the stage", () => {
   const { template } = archive(true);
   const methods = Object.values(template.findResources("AWS::ApiGateway::Method"));
