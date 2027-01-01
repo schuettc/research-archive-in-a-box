@@ -285,10 +285,12 @@ export class Ingest extends Construct {
 
     new CfnOutput(Stack.of(this), "IngestFunction", {
       key: "IngestFunction",
+      description: "The function that checks and publishes submissions. Only needed for upkeep.",
       value: this.alias.functionArn,
     });
     new CfnOutput(Stack.of(this), "CuratorTopic", {
       key: "CuratorTopic",
+      description: "Where curators are subscribed, to get an email when a submission is waiting.",
       value: this.curatorTopic.topicArn,
     });
   }
