@@ -38,15 +38,15 @@ test("the default app makes one stack per stage of the committed archive.yaml, w
   }
 });
 
-test("each stage's stack says in one sentence what the archive is", () => {
+test("each stage's stack says what the archive is, and how long a name of your own can be", () => {
   const assembly = createApp(
     configFile(`publisher: P\n${INFRASTRUCTURE}  stages:\n    - name: prod\n    - name: dev\n`),
   ).synth();
 
   for (const { template } of assembly.stacks) {
-    expect((template as { Description?: string }).Description).toMatch(
-      /^A research data archive.*\.$/,
-    );
+    const { Description } = template as { Description?: string };
+    expect(Description).toMatch(/^A research data archive.*\.$/);
+    expect(Description).toContain("at most 26 characters");
   }
 });
 
