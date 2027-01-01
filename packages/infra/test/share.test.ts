@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
@@ -10,17 +9,17 @@ import { loadArchiveConfig } from "../src/config";
 const SHARE = fileURLToPath(new URL("../share/", import.meta.url));
 
 interface ShareList {
+  afterInstall: string;
   settings: Record<string, { file: string; key: string; description: string }>;
   build: { in: string; output: string; env: Record<string, string> };
 }
 
-/** The app command of share/cdk.json, and the one other thing in it: the share list. */
+/** The app command of share/cdk.json, and the share list beside it. */
 function cdkJson(): { app: string; list: ShareList } {
-  const { app, ...rest } = JSON.parse(readFileSync(join(SHARE, "cdk.json"), "utf-8")) as {
+  const { app, "cdk-share": list } = JSON.parse(readFileSync(join(SHARE, "cdk.json"), "utf-8")) as {
     app: string;
+    "cdk-share": ShareList;
   };
-  const [list, ...others] = Object.values(rest) as ShareList[];
-  if (!list || others.length > 0) throw new Error("one share list expected in share/cdk.json");
   return { app, list };
 }
 
@@ -31,14 +30,27 @@ function valueAt(file: string, key: string): unknown {
     .reduce((value, part) => (value as Record<string, unknown> | undefined)?.[part], config);
 }
 
-test("each of the five settings is one described value of the shared config", () => {
+// Two swapped keys would put the private alert address on the site.
+test("each of the five settings is its own described value of the shared config", () => {
   const { settings } = cdkJson().list;
 
-  expect(Object.keys(settings)).toEqual(["Publisher", "Intro", "Contact", "AlertEmail", "Budget"]);
+  expect(Object.entries(settings).map(([name, { file, key }]) => [name, file, key])).toEqual([
+    ["Publisher", "archive.yaml", "publisher"],
+    ["Intro", "archive.yaml", "brand.intro"],
+    ["Contact", "archive.yaml", "brand.contact"],
+    ["AlertEmail", "archive.yaml", "infrastructure.alertEmail"],
+    ["Budget", "archive.yaml", "infrastructure.monthlyBudgetUsd"],
+  ]);
   for (const { file, key, description } of Object.values(settings)) {
     expect(["string", "number"]).toContain(typeof valueAt(file, key));
     expect(description).toMatch(/\S/);
   }
+});
+
+test("the page to read after an install is there", () => {
+  const page = resolve(SHARE, cdkJson().list.afterInstall);
+
+  expect(existsSync(page)).toBe(true);
 });
 
 test("the shared config is valid, has no brand files, and its intro doesn't hold the name", () => {
@@ -63,12 +75,14 @@ test("the website's build reads the shared config", () => {
 });
 
 test("the app command makes the one prod stack from the shared config, with no domain", () => {
-  const out = mkdtempSync(join(tmpdir(), "share-"));
+  // The CDK CLI reads cdk.out in cdk.json's own folder, so the app has to write it there.
+  const out = join(SHARE, "cdk.out");
+  rmSync(out, { recursive: true, force: true });
   execFileSync("sh", ["-c", cdkJson().app], {
     cwd: SHARE,
     env: {
       ...process.env,
-      CDK_OUTDIR: out,
+      CDK_OUTDIR: "cdk.out",
       CDK_CONTEXT_JSON: JSON.stringify({ "aws:cdk:disable-asset-staging": true }),
     },
   });
@@ -81,5 +95,6 @@ test("the app command makes the one prod stack from the shared config, with no d
   );
   expect(stacks.map(([name]) => name)).toEqual(["ResearchArchive-prod"]);
   const template = readFileSync(join(out, "ResearchArchive-prod.template.json"), "utf-8");
+  rmSync(out, { recursive: true });
   expect(template).not.toContain("examples/brand");
 });

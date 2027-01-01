@@ -1,6 +1,7 @@
 {
-  "app": "cd .. && ARCHIVE_CONFIG=share/archive.yaml npx tsx bin/app.ts",
+  "app": "ARCHIVE_CONFIG=archive.yaml node --import tsx ../bin/app.ts",
   "cdk-share": {
+    "afterInstall": "../../../docs/guide/after-installing.md",
     "settings": {
       "Publisher": {
         "file": "archive.yaml",
@@ -20,12 +21,12 @@
       "AlertEmail": {
         "file": "archive.yaml",
         "key": "infrastructure.alertEmail",
-        "description": "The email address that gets the archive's alerts and budget warnings, such as admin@example.org. AWS first sends it a link to confirm."
+        "description": "The email address that gets the archive's alerts and budget warnings, such as admin@example.org. AWS emails it a link to confirm: no alert arrives until then, but the budget warnings do."
       },
       "Budget": {
         "file": "archive.yaml",
         "key": "infrastructure.monthlyBudgetUsd",
-        "description": "US dollars a month, as a whole number above 0, such as 50. An email warns at 80% and at 100% of it; nothing is switched off."
+        "description": "US dollars a month, as a whole number above 0, such as 50. It counts what the whole AWS account spends, not only the archive. An email warns at 80% and at 100% of it; nothing is switched off."
       }
     },
     "build": {
