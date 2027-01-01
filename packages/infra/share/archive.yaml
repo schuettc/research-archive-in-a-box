@@ -1,0 +1,17 @@
+# The archive as other people install it, each under their own name. These are example values, and
+# an install replaces the five that cdk.json beside this file lists. A fork edits the archive.yaml
+# at the root of the repository, not this one.
+publisher: Invented Research Cooperative
+profiles: [core, ecology]
+brand:
+  # It doesn't name the publisher, since each install gives both.
+  intro: >-
+    We share the data behind our field studies: streams, lakes, snow and the land around them.
+    Every dataset comes with its files, a description of each column, and a citation you can copy.
+  contact: archive-admin@example.org
+  primaryColor: "#24395f"
+infrastructure:
+  alertEmail: archive-admin@example.org
+  monthlyBudgetUsd: 50
+  stages:
+    - name: prod
